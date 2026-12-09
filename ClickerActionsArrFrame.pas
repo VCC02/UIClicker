@@ -637,12 +637,15 @@ type
     function EvaluateActionCondition(ActionIndex: Integer): Boolean;
     function EncodeTemplatePath(APath: string): string;
 
+    procedure DisplayWaitForFileAvailability;
+    procedure HideWaitForFileAvailability;
+
     procedure PrepareFilesInServer;
     procedure ExecActionFromSrvModule;
     function ExecuteActionByContent(var AAllActions: TClkActionsRecArr; AActionIndex: Integer): Boolean;
     function ExecuteActionAtIndex(AActionIndex: Integer): Boolean; //can be called by a server module (used when Clicker is in server mode)
     function LocalOnExecuteRemoteActionAtIndex(AActionIndex, AStackLevel: Integer; AVarReplacements: TStringList; AIsDebugging: Boolean): Boolean;
-    function DoExecuteRemoteActionAtIndex(AActionIndex: Integer): Boolean;
+    function DoExecuteRemoteActionAtIndex(AActionIndex: Integer): Boolean;  //executed in Client mode
     procedure DoWaitForFileAvailability(AFileName: string);
     procedure DoWaitForMultipleFilesAvailability(AListOfFiles: TStringList);
     procedure DoWaitForBitmapsAvailability(AListOfFiles: TStringList);
@@ -2960,7 +2963,7 @@ begin
     acFindControl: Result := FActionExecution.ExecuteFindControlActionWithTimeout(AAllActions[AActionIndex].FindControlOptions, AAllActions[AActionIndex].ActionOptions);
     acFindSubControl: Result := FActionExecution.ExecuteFindSubControlActionWithTimeout(AAllActions[AActionIndex].FindSubControlOptions, AAllActions[AActionIndex].ActionOptions);
     acSetControlText: Result := FActionExecution.ExecuteSetControlTextAction(AAllActions[AActionIndex].SetTextOptions);
-    acCallTemplate: Result := FActionExecution.ExecuteLoopedCallTemplateAction(AAllActions[AActionIndex].CallTemplateOptions, FContinuePlayingBySteppingInto, {FShouldStopAtBreakPoint replaced by FDebugging} FDebugging);
+    acCallTemplate: Result := FActionExecution.ExecuteLoopedCallTemplateAction(AAllActions[AActionIndex].CallTemplateOptions, AAllActions[AActionIndex].ActionOptions, FContinuePlayingBySteppingInto, {FShouldStopAtBreakPoint replaced by FDebugging} FDebugging);
     acSleep: Result := FActionExecution.ExecuteSleepAction(AAllActions[AActionIndex].SleepOptions, AAllActions[AActionIndex].ActionOptions);
     acSetVar: Result := FActionExecution.ExecuteSetVarAction(AAllActions[AActionIndex].SetVarOptions);
     acWindowOperations: Result := FActionExecution.ExecuteWindowOperationsAction(AAllActions[AActionIndex].WindowOperationsOptions);
@@ -3051,6 +3054,7 @@ var
   Th: TClientThread;
   ServerResponse: string;
   EnteredTemplateResult: Boolean;
+  RemoteExecResponseVar: string;
 begin
   Result := False;
 
@@ -3068,7 +3072,7 @@ begin
 
     if AIsDebugging then
       if FClkActions[AActionIndex].ActionOptions.Action = acCallTemplate then
-        EnteredTemplateResult := FActionExecution.ExecuteLoopedCallTemplateAction(FClkActions[AActionIndex].CallTemplateOptions, FContinuePlayingBySteppingInto, AIsDebugging);
+        EnteredTemplateResult := FActionExecution.ExecuteLoopedCallTemplateAction(FClkActions[AActionIndex].CallTemplateOptions, FClkActions[AActionIndex].ActionOptions, FContinuePlayingBySteppingInto, AIsDebugging);
 
     WaitForServerResponse(Th);
 
@@ -3082,7 +3086,8 @@ begin
     else
       AVarReplacements.Text := ServerResponse;
 
-    Result := (AVarReplacements.Values[CREResp_RemoteExecResponseVar] = '1') and EnteredTemplateResult;
+    RemoteExecResponseVar := AVarReplacements.Values[CREResp_RemoteExecResponseVar];
+    Result := (RemoteExecResponseVar = '1') and EnteredTemplateResult;
   finally
     Th.Free;
   end;
@@ -3228,17 +3233,34 @@ begin
 end;
 
 
+procedure TfrClickerActionsArr.DisplayWaitForFileAvailability;
+begin
+  imgWaitingForFilesAvailability.Show;
+  tmrWaitingForFilesAvailability.Enabled := True;
+  imgWaitingForFilesAvailability.Tag := imgWaitingForFilesAvailability.Tag + 1;
+end;
+
+
+procedure TfrClickerActionsArr.HideWaitForFileAvailability;
+begin
+  imgWaitingForFilesAvailability.Tag := imgWaitingForFilesAvailability.Tag - 1;
+
+  if imgWaitingForFilesAvailability.Tag <= 0 then
+  begin
+    imgWaitingForFilesAvailability.Hide;
+    tmrWaitingForFilesAvailability.Enabled := False;
+    imgWaitingForFilesAvailability.Tag := 0; //if negative
+  end;
+end;
+
+
 procedure TfrClickerActionsArr.DoWaitForFileAvailability(AFileName: string);
 begin
   if Assigned(FOnWaitForFileAvailability) then
   begin
-    imgWaitingForFilesAvailability.Show;
-    tmrWaitingForFilesAvailability.Enabled := True;
-
+    DisplayWaitForFileAvailability;
     FOnWaitForFileAvailability(AFileName);
-
-    imgWaitingForFilesAvailability.Hide;
-    tmrWaitingForFilesAvailability.Enabled := False;
+    HideWaitForFileAvailability;
   end;
 end;
 
@@ -3247,13 +3269,9 @@ procedure TfrClickerActionsArr.DoWaitForMultipleFilesAvailability(AListOfFiles: 
 begin
   if Assigned(FOnWaitForMultipleFilesAvailability) then
   begin
-    imgWaitingForFilesAvailability.Show;
-    tmrWaitingForFilesAvailability.Enabled := True;
-
+    DisplayWaitForFileAvailability;
     FOnWaitForMultipleFilesAvailability(AListOfFiles);
-
-    imgWaitingForFilesAvailability.Hide;
-    tmrWaitingForFilesAvailability.Enabled := False;
+    HideWaitForFileAvailability;
   end;
 end;
 
@@ -3262,13 +3280,9 @@ procedure TfrClickerActionsArr.DoWaitForBitmapsAvailability(AListOfFiles: TStrin
 begin
   if Assigned(FOnWaitForBitmapsAvailability) then
   begin
-    imgWaitingForFilesAvailability.Show;
-    tmrWaitingForFilesAvailability.Enabled := True;
-
+    DisplayWaitForFileAvailability;
     FOnWaitForBitmapsAvailability(AListOfFiles);
-
-    imgWaitingForFilesAvailability.Hide;
-    tmrWaitingForFilesAvailability.Enabled := False;
+    HideWaitForFileAvailability;
   end;
 end;
 
@@ -3277,13 +3291,9 @@ procedure TfrClickerActionsArr.DoOnTerminateWaitForMultipleFilesAvailability;
 begin
   if Assigned(FOnTerminateWaitForMultipleFilesAvailability) then
   begin
-    imgWaitingForFilesAvailability.Show;
-    tmrWaitingForFilesAvailability.Enabled := True;
-
+    DisplayWaitForFileAvailability;
     FOnTerminateWaitForMultipleFilesAvailability();
-
-    imgWaitingForFilesAvailability.Hide;
-    tmrWaitingForFilesAvailability.Enabled := False;
+    HideWaitForFileAvailability;
   end;
 end;
 
@@ -4407,13 +4417,24 @@ begin
 
       flMem:
       begin
-        if not AInMemFileSystem.FileExistsInMem(Fnm) then
+        if not AInMemFileSystem.FileExistsInMem(Fnm) and not AInMemFileSystem.FileExistsInMem(FFullTemplatesDir + PathDelim + Fnm) then
         begin
           AddToLog(WaitingMsg);
           DoWaitForFileAvailability(Fnm);
         end;
 
-        Ini := CreateIniReadonlyFileFromInMemFileSystem(Fnm, AInMemFileSystem);
+        if AInMemFileSystem.FileExistsInMem(Fnm) then
+          Ini := CreateIniReadonlyFileFromInMemFileSystem(Fnm, AInMemFileSystem)
+        else
+        begin
+          if ExtractFileName(Fnm) = Fnm then
+            Fnm := FFullTemplatesDir + PathDelim + Fnm;
+
+          if AInMemFileSystem.FileExistsInMem(Fnm) then
+            Ini := CreateIniReadonlyFileFromInMemFileSystem(Fnm, AInMemFileSystem)
+          else
+            AddToLog('Can''t load "' + Fnm + '" even after adding TemplatesDir to its filename.');
+        end;
       end;
 
       flDiskThenMem:
@@ -4485,7 +4506,7 @@ begin
     on E: Exception do
     begin
       if not FExecutingActionFromRemote then
-        MessageBox(Handle, PChar('Exception when loading template: ' + E.Message + #13#10 + 'File location: ' + CFileLocationStr[AFileLocation]), PChar(Caption), MB_ICONINFORMATION)
+        MessageBox(Handle, PChar('Exception when loading template: ' + E.Message + #13#10 + 'File location: ' + CFileLocationStr[AFileLocation] + #13#10 + 'ProcessID: ' + IntToStr(GetProcessID)), PChar(Caption), MB_ICONINFORMATION)
       else
         raise Exception.Create('Exception when loading template: ' + E.Message + #13#10 + 'File location: ' + CFileLocationStr[AFileLocation]);
     end;

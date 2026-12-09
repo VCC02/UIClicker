@@ -2230,6 +2230,9 @@ procedure TfrmClickerActions.HandleOnWaitForFileAvailability(AFileName: string);
 var
   tk: QWord;
 begin
+  if AFileName = ExtractFileName(AFileName) then
+    AFileName := FFullTemplatesDir + PathDelim + AFileName;
+
   FFileAvailabilityFIFO.Put(AFileName);
 
   FTerminateWaitForFileAvailability := False;
@@ -2263,6 +2266,7 @@ var
   Prefix: string;
   IsExtMem: Boolean;
 begin
+  //the same fix might be required here for templates without paths, as in HandleOnWaitForFileAvailability
   FFileAvailabilityFIFO.PutMultiple(AListOfFiles);
 
   TempListOfFiles := TStringList.Create;

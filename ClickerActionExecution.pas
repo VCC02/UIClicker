@@ -324,8 +324,8 @@ type
     function ExecuteFindControlActionWithTimeout(var AFindControlOptions: TClkFindControlOptions; var AActionOptions: TClkActionOptions): Boolean; //returns True if found
     function ExecuteFindSubControlActionWithTimeout(var AFindSubControlOptions: TClkFindSubControlOptions; var AActionOptions: TClkActionOptions): Boolean; //returns True if found
     function ExecuteSetControlTextAction(var ASetTextOptions: TClkSetTextOptions): Boolean;
-    function ExecuteCallTemplateAction(var ACallTemplateOptions: TClkCallTemplateOptions; IsDebugging, AShouldStopAtBreakPoint: Boolean): Boolean; //to be moved to private, after ExecuteFindControlAction header
-    function ExecuteLoopedCallTemplateAction(var ACallTemplateOptions: TClkCallTemplateOptions; IsDebugging, AShouldStopAtBreakPoint: Boolean): Boolean;
+    function ExecuteCallTemplateAction(var ACallTemplateOptions: TClkCallTemplateOptions; var AActionOptions: TClkActionOptions; IsDebugging, AShouldStopAtBreakPoint: Boolean): Boolean; //to be moved to private, after ExecuteFindControlAction header
+    function ExecuteLoopedCallTemplateAction(var ACallTemplateOptions: TClkCallTemplateOptions; var AActionOptions: TClkActionOptions; IsDebugging, AShouldStopAtBreakPoint: Boolean): Boolean;
     function ExecuteSleepAction(var ASleepOptions: TClkSleepOptions; var AActionOptions: TClkActionOptions): Boolean;
     function ExecuteSetVarAction(var ASetVarOptions: TClkSetVarOptions): Boolean;
     function ExecuteWindowOperationsAction(var AWindowOperationsOptions: TClkWindowOperationsOptions): Boolean;
@@ -3449,6 +3449,8 @@ begin
           WorkFindControlInputData.GetAllHandles := InitialGetAllHandles;
           AFindSubControlOptions.GetAllControls := InitialGetAllHandles;
 
+          ResultedControl.ComponentRectangle.Width := Max(Min(ResultedControl.ComponentRectangle.Width, 4096), 1);
+          ResultedControl.ComponentRectangle.Height := Max(Min(ResultedControl.ComponentRectangle.Height, 4096), 1);
           FindControlInputData.BitmapToSearchForOut.SetSize(ResultedControl.ComponentRectangle.Width, ResultedControl.ComponentRectangle.Height);  //BitmapToSearchForOut loses its content on this call, but only its size is used by DisplayDebugBmpForSuccessfulMatch
           SetDbgImgPos(AFindSubControlOptions, WorkFindControlInputData, ResultedControl, FoundAtLeastOnce);
 
@@ -4493,13 +4495,16 @@ begin
 end;
 
 
-function TActionExecution.ExecuteCallTemplateAction(var ACallTemplateOptions: TClkCallTemplateOptions; IsDebugging, AShouldStopAtBreakPoint: Boolean): Boolean;
+function TActionExecution.ExecuteCallTemplateAction(var ACallTemplateOptions: TClkCallTemplateOptions; var AActionOptions: TClkActionOptions; IsDebugging, AShouldStopAtBreakPoint: Boolean): Boolean;
+const
+  CTOS = 'TOS';
 var
   i: Integer;
   CustomVars: TStringList;
   KeyName, KeyValue, RowString: string;
   Fnm, TemplateDir, LocalSelfTemplateFileName: string;
   GeneratedException: Boolean;
+  CurrentStack, CurrentStackActions: string;
 begin
   Result := False;
   if not Assigned(FOnCallTemplate) then
@@ -4568,7 +4573,7 @@ begin
   Fnm := StringReplace(Fnm, CAppDir, ExtractFileDir(ParamStr(0)), [rfReplaceAll]);
   Fnm := EvaluateReplacements(Fnm);  //this call has to stay here, after the $SelfTemplateDir$, $TemplateDir$ and $AppDir$ replacements, because $SelfTemplateDir$ will be evaluated to ''.
 
-  if not FFileLocationOfDepsIsMem^ then
+  if not FFileLocationOfDepsIsMem^ then   //This line prevents adding path to templates without paths, which have to be sent to server (a.k.a. templates from the ActionTemplates directory). It causes the server to enter a waiting loop, which prevents proper execution. If commenting this line causes other problems, then more work is required to fix it.
     if ExtractFileName(Fnm) = Fnm then  //Fnm does not contain a path
     begin
       if FFullTemplatesDir = nil then
@@ -4581,22 +4586,69 @@ begin
     raise Exception.Create('FOwnerFrame is not assigned.');
 
   AddToLog('Calling template: "' + Fnm + '",  from "' + LocalSelfTemplateFileName + '".');
-  //do not verify here if the file exists or not, because this verification is done by FOnCallTemplate, both for disk and in-mem FS
-  Result := FOnCallTemplate(FOwnerFrame, Fnm, FClickerVars, frClickerActions.imgDebugBmp.Picture.Bitmap, frClickerActions.imgDebugGrid, IsDebugging, AShouldStopAtBreakPoint, FStackLevel^, FExecutesRemotely^);
+
+  if FStackLevel^ = 0 then
+  begin
+    if FExecutingActionFromRemote^ then
+    begin
+      CurrentStack := 'Remote';
+      CurrentStackActions := '(Remote)';
+      AddToLog('AActionOptions.ActionName when calling from remote: ' + AActionOptions.ActionName);
+    end
+    else
+    begin
+      CurrentStack := '';
+      CurrentStackActions := '';
+    end;
+
+    SetActionVarValue('$Stack$', '');
+    SetActionVarValue('$StackActions$', '');
+  end
+  else
+  begin
+    CurrentStack := GetActionVarValue('$Stack$');
+    CurrentStackActions := GetActionVarValue('$StackActions$');
+
+    if Pos(CTOS, CurrentStackActions) = 1 then
+      Delete(CurrentStackActions, 1, Length(CTOS));
+  end;
+
+  try
+    if (CurrentStack = '') or (CurrentStack = '$Stack$') then
+      CurrentStack := LocalSelfTemplateFileName;
+
+    if (CurrentStackActions = '') or (CurrentStackActions = '$StackActions$') then
+      CurrentStackActions := '';
+
+    SetActionVarValue('$Stack$', Fnm + #4#5 + CurrentStack);
+    SetActionVarValue('$StackActions$', CTOS + #4#5 + AActionOptions.ActionName + CurrentStackActions);
+
+    //do not verify here if the file exists or not, because this verification is done by FOnCallTemplate, both for disk and in-mem FS
+    Result := FOnCallTemplate(FOwnerFrame, Fnm, FClickerVars, frClickerActions.imgDebugBmp.Picture.Bitmap, frClickerActions.imgDebugGrid, IsDebugging, AShouldStopAtBreakPoint, FStackLevel^, FExecutesRemotely^);
+  finally
+    if Result then
+    begin
+      if Pos(CTOS, CurrentStackActions) = 0 then
+        CurrentStackActions := CTOS + CurrentStackActions;
+
+      SetActionVarValue('$Stack$', CurrentStack);  //restore
+      SetActionVarValue('$StackActions$', CurrentStackActions);  //restore
+    end;
+  end;
 
   if GetActionVarValue('$ExecAction_Err$') <> '' then   ////////////////// ToDo:  improve the error logging
     AddToLog(DateTimeToStr(Now) + '  ' + GetActionVarValue('$ExecAction_Err$'));
 end;
 
 
-function TActionExecution.ExecuteLoopedCallTemplateAction(var ACallTemplateOptions: TClkCallTemplateOptions; IsDebugging, AShouldStopAtBreakPoint: Boolean): Boolean;
+function TActionExecution.ExecuteLoopedCallTemplateAction(var ACallTemplateOptions: TClkCallTemplateOptions; var AActionOptions: TClkActionOptions; IsDebugging, AShouldStopAtBreakPoint: Boolean): Boolean;
 var
   i: Integer;
   StartValue, StopValue: Integer;
   TempACallTemplateOptions: TClkCallTemplateOptions;
 begin
   if not ACallTemplateOptions.CallTemplateLoop.Enabled then
-    Result := ExecuteCallTemplateAction(ACallTemplateOptions, IsDebugging, AShouldStopAtBreakPoint)
+    Result := ExecuteCallTemplateAction(ACallTemplateOptions, AActionOptions, IsDebugging, AShouldStopAtBreakPoint)
   else
   begin
     StartValue := StrToIntDef(EvaluateReplacements(ACallTemplateOptions.CallTemplateLoop.InitValue), 0);
@@ -4615,7 +4667,7 @@ begin
               if EvaluateActionCondition(ACallTemplateOptions.CallTemplateLoop.BreakCondition, EvaluateReplacements) then
                 Break;
 
-          Result := Result and ExecuteCallTemplateAction(ACallTemplateOptions, IsDebugging, AShouldStopAtBreakPoint);
+          Result := Result and ExecuteCallTemplateAction(ACallTemplateOptions, AActionOptions, IsDebugging, AShouldStopAtBreakPoint);
 
           if ACallTemplateOptions.CallTemplateLoop.BreakCondition <> '' then
             if ACallTemplateOptions.CallTemplateLoop.EvalBreakPosition = lebpAfterContent then
@@ -4639,7 +4691,7 @@ begin
             if EvaluateActionCondition(ACallTemplateOptions.CallTemplateLoop.BreakCondition, EvaluateReplacements) then
               Break;
 
-          Result := Result and ExecuteCallTemplateAction(ACallTemplateOptions, IsDebugging, AShouldStopAtBreakPoint);
+          Result := Result and ExecuteCallTemplateAction(ACallTemplateOptions, AActionOptions, IsDebugging, AShouldStopAtBreakPoint);
 
           if ACallTemplateOptions.CallTemplateLoop.EvalBreakPosition = lebpBeforeContent then
             if EvaluateActionCondition(ACallTemplateOptions.CallTemplateLoop.BreakCondition, EvaluateReplacements) then
@@ -4660,7 +4712,7 @@ begin
         else
           TempACallTemplateOptions.CallTemplateLoop.Direction := ldDec;
 
-        Result := ExecuteLoopedCallTemplateAction(TempACallTemplateOptions, IsDebugging, AShouldStopAtBreakPoint)
+        Result := ExecuteLoopedCallTemplateAction(TempACallTemplateOptions, AActionOptions, IsDebugging, AShouldStopAtBreakPoint)
       end;
 
       else
@@ -4679,7 +4731,7 @@ var
   tk1, tk2, ElapsedTime, RemainingTime: Int64;
 begin
   //eventually, implement some fast-forward option, to skip the sleep action while debugging
-  ValueInt := StrToIntDef(EvaluateReplacements(ASleepOptions.Value), -1);
+  ValueInt := StrToIntDef(EvaluateReplacements(ASleepOptions.Value), 1000);  //1000 is the default from templates
 
   if ValueInt < 0 then
   begin
@@ -4737,8 +4789,11 @@ begin
     DoOnSetEditorSleepInfo('Elapsed Time [ms]: ' + IntToStr(ElapsedTime), 'Remaining Time [ms]: ' + IntToStr(RemainingTime));
     DoOnSetEditorSleepProgressBarPosition(ElapsedTime);
 
-    Application.ProcessMessages;
-    Sleep(1);
+    if ElapsedTime >= 33 then
+    begin
+      Application.ProcessMessages;
+      Sleep(1);
+    end;
   until ElapsedTime >= ValueInt;
 end;
 
@@ -6754,6 +6809,7 @@ begin
       Exit;
     end;
 
+    WorkAction.ActionOptions.ActionName := AListOfCallTemplateOptionsParams.Values[CPropertyName_ActionName];  //regardles of UseServerDebugging
     if AListOfCallTemplateOptionsParams.Values[CREParam_UseServerDebugging] = '1' then
     begin
       IsDebugging := True; //this allows the debugger to step into a CallTemplate action
@@ -6764,7 +6820,7 @@ begin
       DoOnWaitInDebuggingMode(WorkAction, asiYes);
     end;
 
-    Result := ExecuteLoopedCallTemplateAction(WorkAction.CallTemplateOptions, IsDebugging, IsDebugging); //not sure if AShouldStopAtBreakPoint should be the same as IsDebugging or if it should be another http param
+    Result := ExecuteLoopedCallTemplateAction(WorkAction.CallTemplateOptions, WorkAction.ActionOptions, IsDebugging, IsDebugging); //not sure if AShouldStopAtBreakPoint should be the same as IsDebugging or if it should be another http param
 
     if not Result then
       AddToLog(DateTimeToStr(Now) + '  /ExecuteCallTemplateAction is False. $ExecAction_Err$: ' + EvaluateReplacements('$ExecAction_Err$'))
