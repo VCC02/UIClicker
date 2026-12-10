@@ -1,5 +1,5 @@
 [Actions]
-Count=4
+Count=3
 Version=2
 
 [Action_0]
@@ -67,23 +67,6 @@ Loop.EndValue=
 Loop.Direction=0
 Loop.BreakCondition=
 Loop.EvalBreakPosition=1
-
-[Action_3]
-ActionName="Sleep"
-Action=Sleep
-ActionTimeout=0
-ActionEnabled=1
-ActionCondition=
-ScreenshotOptions.ScreenshotEnabled=1
-ScreenshotOptions.ScreenshotPath=$SelfTemplateDir$\Screenshots\NoTemplate\Sleep.png
-ScreenshotOptions.OverwriteExistingFile=1
-ScreenshotOptions.DisplaySearchArea=1
-ScreenshotOptions.DisplayAsPartOfParentControl=0
-ScreenshotOptions.CropFromScreenshot=0
-BreakpointExists=0
-BreakpointEnabled=0
-BreakpointCondition=
-Value=10
 
 [Notes]
 Content=

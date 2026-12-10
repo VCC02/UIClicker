@@ -1,5 +1,5 @@
 [Actions]
-Count=3
+Count=2
 Version=2
 
 [Action_0]
@@ -47,26 +47,6 @@ BreakpointExists=0
 BreakpointEnabled=0
 BreakpointCondition=
 Value=10
-
-[Action_2]
-ActionName="SetVar"
-Action=SetVar
-ActionTimeout=0
-ActionEnabled=0
-ActionCondition=
-ScreenshotOptions.ScreenshotEnabled=1
-ScreenshotOptions.ScreenshotPath=$SelfTemplateDir$\Screenshots\ThirdCallLevel\SetVar.png
-ScreenshotOptions.OverwriteExistingFile=1
-ScreenshotOptions.DisplaySearchArea=1
-ScreenshotOptions.DisplayAsPartOfParentControl=0
-ScreenshotOptions.CropFromScreenshot=0
-BreakpointExists=0
-BreakpointEnabled=0
-BreakpointCondition=
-ListOfVarNames=$Exit(1)$
-ListOfVarValues=
-ListOfVarEvalBefore=0
-FailOnException=0
 
 [Notes]
 Content=

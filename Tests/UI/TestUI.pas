@@ -49,6 +49,8 @@ type
     procedure RunTestTemplateInClickerUnderTest(ATestTemplate: string);
     procedure RunTestTemplateInClickerUnderTestWithDebugging(ATestTemplate: string);
     procedure RunTestTemplateInClickerUnderTestWithDebuggingAndStepInto(ATestTemplate, AExpectedStepOverCount: string; AStopAfterSteppingInto: string = '0');
+    procedure RunTestTemplateInClickerUnderTestWithDebuggingAndStepInto_FullPath(ATestTemplate, APlayActionsTemplate: string; AExpectedStepOverCount: string = '1'; AStopAfterSteppingInto: string = '0');
+    procedure RunTestTemplateInClickerUnderTestWithDebuggingAndStepInto_FromActionTemplates_FullPath(ATestTemplate, AExpectedStepOverCount: string; AStopAfterSteppingInto: string = '0');
     procedure RunTestTemplateInClickerUnderTest_FullPath(ATestTemplate: string);
 
     procedure PrepareClickerUnderTestToReadItsVars;
@@ -96,6 +98,7 @@ type
 
     procedure Test_ExecuteTemplateRemotelyWithDebugging_WithLoopedCall_AndStepIntoThenStop;
     procedure Test_ExecuteTemplateRemotelyWithDebugging_ToVerifyIfCallTemplateWorksAfterStopping;
+    procedure Test_ExecuteTemplateRemotelyWithDebugging_FromActionTemplatesWithoutPath_AndStepInto;
 
     procedure TestAddActionButton_HappyFlow;
 
@@ -456,6 +459,21 @@ begin
 end;
 
 
+procedure TTestUI.RunTestTemplateInClickerUnderTestWithDebuggingAndStepInto_FullPath(ATestTemplate, APlayActionsTemplate: string; AExpectedStepOverCount: string = '1'; AStopAfterSteppingInto: string = '0');
+begin
+  SetVariableOnTestDriverClient('$ExpectedStepOverCount$', AExpectedStepOverCount); //how many times to click "Step Over" in the called template
+  SetVariableOnTestDriverClient('$StopAfterSteppingInto$', AStopAfterSteppingInto);
+  LoadTestTemplateInClickerUnderTest_FullPath(ATestTemplate);
+  ExecuteTemplateOnTestDriver(FTemplatesDir + APlayActionsTemplate, CREParam_FileLocation_ValueDisk);
+end;
+
+
+procedure TTestUI.RunTestTemplateInClickerUnderTestWithDebuggingAndStepInto_FromActionTemplates_FullPath(ATestTemplate, AExpectedStepOverCount: string; AStopAfterSteppingInto: string = '0');
+begin
+  RunTestTemplateInClickerUnderTestWithDebuggingAndStepInto_FullPath(ATestTemplate, 'PlayAllActionsFromAppUnderTestWithDebuggingAndSteppingIntoFromActionTemplates.clktmpl', AExpectedStepOverCount, AStopAfterSteppingInto);
+end;
+
+
 procedure TTestUI.RunTestTemplateInClickerUnderTest_FullPath(ATestTemplate: string);
 begin
   LoadTestTemplateInClickerUnderTest_FullPath(ATestTemplate);
@@ -641,6 +659,19 @@ begin
 
   Sleep(500);
   ExpectVarFromClientUnderTest('$VarToBeIncremented$', '0', '$VarToBeIncremented$ should be reset to 0.  $DbgPlayAllActions$ is ' + GetVarValueFromServer('$DbgPlayAllActions$'));  //this var is initialized to 0 in BasicCaller.clktmpl
+end;
+
+
+procedure TTestUIActionExecution.Test_ExecuteTemplateRemotelyWithDebugging_FromActionTemplatesWithoutPath_AndStepInto;
+begin
+  PrepareClickerUnderTestToClientMode;
+
+  TestServerAddress := CTestDriverServerAddress_Client;
+  RunTestTemplateInClickerUnderTestWithDebuggingAndStepInto_FromActionTemplates_FullPath('$AppDir$\..\ActionTemplates\TestFileFirstCallLevel.clktmpl', '1');
+  PrepareClickerUnderTestToReadItsVars;
+
+  Sleep(500);
+  ExpectVarFromClientUnderTest('$VarToBeIncremented$', '1', '$VarToBeIncremented$ should be 1 from TestFileFourthCallLevel.clktmpl'); //this var is initialized to 0 in TestFileFirstCallLevel.clktmpl
 end;
 
 
