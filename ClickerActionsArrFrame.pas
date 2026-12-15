@@ -4390,6 +4390,12 @@ begin
   Fnm := ResolveTemplatePath(Fnm);
   Fnm := EvaluateReplacements(Fnm);
 
+  if (Fnm > '') and (Fnm[1] = '\') then  // in case of Linux, starting with "/", is a valid path
+  begin
+    AddToLog('Removing the "\" from the start of the filename. It is possible that the full path comes from an unset $SelfTemplateDir$ variable.');
+    Delete(Fnm, 1, 1);
+  end;
+
   DisplayedFnm := Fnm;
   if DisplayedFnm = '' then
     DisplayedFnm := '<No file name set.>';
@@ -4505,10 +4511,12 @@ begin
   except
     on E: Exception do
     begin
-      if not FExecutingActionFromRemote then
-        MessageBox(Handle, PChar('Exception when loading template: ' + E.Message + #13#10 + 'File location: ' + CFileLocationStr[AFileLocation] + #13#10 + 'ProcessID: ' + IntToStr(GetProcessID)), PChar(Caption), MB_ICONINFORMATION)
-      else
-        raise Exception.Create('Exception when loading template: ' + E.Message + #13#10 + 'File location: ' + CFileLocationStr[AFileLocation]);
+      ErrMsg := 'Exception when loading template: ' + E.Message + #13#10 + 'File location: ' + CFileLocationStr[AFileLocation] + #13#10 + 'ProcessID: ' + IntToStr(GetProcessID) + #13#10 + 'Fnm: ' + Fnm + #13#10 + 'StackLevel: ' + IntToStr(FStackLevel);
+      AddToLog(ErrMsg); //Probably not useful, because the frame is closed and the log is lost. The error is visible in the $Exception$ variable.
+      //if not FExecutingActionFromRemote then   //This flag is not set for StackLevel > 0. Probably, because it affects CallTemplate.
+      //  MessageBox(Handle, PChar(ErrMsg), PChar(Caption), MB_ICONINFORMATION)
+      //else                                    //The easiest fix is to avoid calling MessageBox. However, the exception may not end-up in the log from StackLevel 0.
+        raise Exception.Create(ErrMsg);
     end;
   end;
 
@@ -6590,7 +6598,13 @@ begin
   Result := StringReplace(APath, CTemplateDir, FFullTemplatesDir, [rfReplaceAll]);
 
   if ACustomSelfTemplateDir = '' then
-    Result := StringReplace(Result, CSelfTemplateDir, ExtractFileDir(FFileName), [rfReplaceAll])
+  begin
+    Result := StringReplace(Result, CSelfTemplateDir, ExtractFileDir(FFileName), [rfReplaceAll]);
+    if FFileName = '' then
+      if Result > '' then
+        if Result[1] = '\' then //Win only
+          Delete(Result, 1, 1);    //to avoid starting the filename with '\'
+  end
   else
     Result := StringReplace(Result, CSelfTemplateDir, ACustomSelfTemplateDir, [rfReplaceAll]);
 

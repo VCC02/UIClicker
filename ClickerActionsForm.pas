@@ -2901,8 +2901,8 @@ begin
     IsDebuggingFromClient := ASyncObj.FParams.Values[CREParam_IsDebugging] = '1';
 
     ASyncObj.FFrame.RemoteExActionIndex := StrToInt64Def(ASyncObj.FParams.Values[CREParam_ActionIdx], -1);
-    ASyncObj.FFrame.ExecuteActionFromClient(IsDebuggingFromClient);
-
+    ASyncObj.FFrame.ExecuteActionFromClient(IsDebuggingFromClient);   //This sets FExecutingActionFromRemote to True before calling ExecuteActionAtIndex, then to False in ExecActionFromSrvModule
+                                                                      //Because of that, do not restore FExecutingActionFromRemote!
     Exit;
   end;
 
