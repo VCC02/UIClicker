@@ -380,6 +380,7 @@ type
     F2_State: Byte;   //2
 
     FFullTemplatesDir: string;
+    FCallerTemplateDir: string;
     FAllowedFileDirsForServer: string;
     FAllowedFileExtensionsForServer: string;
 
@@ -479,7 +480,7 @@ type
     procedure HandleOnSetEditorTimeoutProgressBarMax(AMaxValue: Integer);
     procedure HandleOnSetEditorTimeoutProgressBarPosition(APositionValue: Integer);
     procedure HandleOnWaitForBitmapsAvailability(ListOfBitmapFiles: TStringList);
-    function HandleOnCallTemplate(Sender: TObject; AFileNameToCall: string; ListOfVariables: TStrings; DebugBitmap: TBitmap; DebugGridImage: TImage; IsDebugging, AShouldStopAtBreakPoint: Boolean; AStackLevel: Integer; AExecutesRemotely: Boolean): Boolean;
+    function HandleOnCallTemplate(Sender: TObject; AFileNameToCall, ACallerTemplateDir: string; ListOfVariables: TStrings; DebugBitmap: TBitmap; DebugGridImage: TImage; IsDebugging, AShouldStopAtBreakPoint: Boolean; AStackLevel: Integer; AExecutesRemotely: Boolean): Boolean;
     procedure HandleOnSetEditorSleepProgressBarMax(AMaxValue: Integer);
     procedure HandleOnSetEditorSleepProgressBarPosition(APositionValue: Integer);
     procedure HandleOnSetEditorSleepInfo(AElapsedTime, ARemainingTime: string);
@@ -790,6 +791,7 @@ type
     property StopAllActionsOnDemandFromParent: PBoolean read FStopAllActionsOnDemandFromParent write FStopAllActionsOnDemandFromParent;
     //property Debugging: Boolean read FDebugging write FDebugging;
     property FullTemplatesDir: string read FFullTemplatesDir write SetFullTemplatesDir;  //no trailing backslash
+    property CallerTemplateDir: string read FCallerTemplateDir write FCallerTemplateDir;  //used when $SelfTemplateDir$ is '' (when CallTemplate spawns a new template in server mode)
     property AllowedFileDirsForServer: string write FAllowedFileDirsForServer;
     property AllowedFileExtensionsForServer: string write FAllowedFileExtensionsForServer;
 
@@ -1741,7 +1743,7 @@ begin
 end;
 
 
-function TfrClickerActionsArr.HandleOnCallTemplate(Sender: TObject; AFileNameToCall: string; ListOfVariables: TStrings; DebugBitmap: TBitmap; DebugGridImage: TImage; IsDebugging, AShouldStopAtBreakPoint: Boolean; AStackLevel: Integer; AExecutesRemotely: Boolean): Boolean;
+function TfrClickerActionsArr.HandleOnCallTemplate(Sender: TObject; AFileNameToCall, ACallerTemplateDir: string; ListOfVariables: TStrings; DebugBitmap: TBitmap; DebugGridImage: TImage; IsDebugging, AShouldStopAtBreakPoint: Boolean; AStackLevel: Integer; AExecutesRemotely: Boolean): Boolean;
 begin
   if not Assigned(OnCallTemplate) then
   begin
@@ -1749,7 +1751,7 @@ begin
     raise Exception.Create('OnCallTemplate not assigned. Stopping execution...');
   end;
 
-  Result := OnCallTemplate(Sender, AFileNameToCall, ListOfVariables, DebugBitmap, DebugGridImage, IsDebugging, AShouldStopAtBreakPoint, AStackLevel, AExecutesRemotely);
+  Result := OnCallTemplate(Sender, AFileNameToCall, ACallerTemplateDir, ListOfVariables, DebugBitmap, DebugGridImage, IsDebugging, AShouldStopAtBreakPoint, AStackLevel, AExecutesRemotely);
 end;
 
 
@@ -6595,11 +6597,23 @@ end;
 
 function TfrClickerActionsArr.ResolveTemplatePath(APath: string; ACustomSelfTemplateDir: string = ''; ACustomAppDir: string = ''): string;
 begin
+  if APath > '' then
+    if APath[1] = '\' then //Win only
+      Delete(APath, 1, 1);    //to avoid starting the filename with '\'
+
+  if FFileName > '' then  //this is a "global" var
+    if FFileName[1] = '\' then //Win only
+      Delete(FFileName, 1, 1);    //to avoid starting the filename with '\'
+
   Result := StringReplace(APath, CTemplateDir, FFullTemplatesDir, [rfReplaceAll]);
 
   if ACustomSelfTemplateDir = '' then
-  begin
-    Result := StringReplace(Result, CSelfTemplateDir, ExtractFileDir(FFileName), [rfReplaceAll]);
+  begin                                                 
+    if FFileName = '' then
+      Result := StringReplace(Result, CSelfTemplateDir, CallerTemplateDir, [rfReplaceAll])
+    else
+      Result := StringReplace(Result, CSelfTemplateDir, ExtractFileDir(FFileName), [rfReplaceAll]);
+
     if FFileName = '' then
       if Result > '' then
         if Result[1] = '\' then //Win only
@@ -8090,6 +8104,7 @@ end;
 procedure TfrClickerActionsArr.InitFrame;
 begin
   FFileName := '';
+  FCallerTemplateDir := '';
   FModified := False;
   FDebugging := False;
   FContinuePlayingAll := False;

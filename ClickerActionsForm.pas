@@ -335,7 +335,7 @@ type
     procedure SetConsoleLogFont(AFont: TFont);
 
     procedure HandleNewFrameRefreshButton(Sender: TObject);
-    function frClickerActionsArrOnCallTemplate(Sender: TObject; AFileNameToCall: string; ListOfVariables: TStrings; DebugBitmap: TBitmap; DebugGridImage: TImage; IsDebugging, AShouldStopAtBreakPoint: Boolean; AStackLevel: Integer; AExecutesRemotely: Boolean): Boolean;
+    function frClickerActionsArrOnCallTemplate(Sender: TObject; AFileNameToCall, ACallerTemplateDir: string; ListOfVariables: TStrings; DebugBitmap: TBitmap; DebugGridImage: TImage; IsDebugging, AShouldStopAtBreakPoint: Boolean; AStackLevel: Integer; AExecutesRemotely: Boolean): Boolean;
     procedure HandleOnCopyControlTextAndClassFromMainWindow(ACompProvider: string; out AControlText, AControlClass: string);
     function HandleOnGetExtraSearchAreaDebuggingImageWithStackLevel(AExtraBitmap: TBitmap; AStackLevel: Integer): Boolean;
 
@@ -1857,7 +1857,7 @@ begin
 end;
 
 
-function TfrmClickerActions.frClickerActionsArrOnCallTemplate(Sender: TObject; AFileNameToCall: string; ListOfVariables: TStrings; DebugBitmap: TBitmap; DebugGridImage: TImage; IsDebugging, AShouldStopAtBreakPoint: Boolean; AStackLevel: Integer; AExecutesRemotely: Boolean): Boolean;
+function TfrmClickerActions.frClickerActionsArrOnCallTemplate(Sender: TObject; AFileNameToCall, ACallerTemplateDir: string; ListOfVariables: TStrings; DebugBitmap: TBitmap; DebugGridImage: TImage; IsDebugging, AShouldStopAtBreakPoint: Boolean; AStackLevel: Integer; AExecutesRemotely: Boolean): Boolean;
 var
   NewTabSheet: TTabSheet;
   NewFrame: TfrClickerActionsArr;
@@ -2092,6 +2092,7 @@ begin
         NewFrame.InitFrame; //after "LoadTemplate", before "FileName :="
 
         NewFrame.FileName := AFileNameToCall;   //set to AFileNameToCall, after calling InitFrame
+        NewFrame.CallerTemplateDir := ACallerTemplateDir;
         NewFrame.lblModifiedStatus.Hint := NewFrame.FileName;
         NewFrame.Modified := True; //trigger updating label
         NewFrame.Modified := False;
@@ -3052,6 +3053,7 @@ begin
     RemoteState := ASyncObj.FFrame.ExecutingActionFromRemote;
     try
       ASyncObj.FFrame.ExecutingActionFromRemote := True;  //set to true, to prevent messageboxes
+      ASyncObj.FFrame.FileName := Fnm;
       ASyncObj.FFrame.LoadTemplate(Fnm, flMem, FInMemFileSystem);
     finally
       ASyncObj.FFrame.ExecutingActionFromRemote := RemoteState //restore, in case the server is running unattended

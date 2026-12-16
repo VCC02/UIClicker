@@ -49,7 +49,7 @@ type
   TOnSetEditorTimeoutProgressBarPosition = procedure(APositionValue: Integer) of object;
   TOnWaitForBitmapsAvailability = procedure(ListOfBitmapFiles: TStringList) of object;
   TOnTerminateWaitForMultipleFilesAvailability = procedure of object;
-  TOnCallTemplate = function(Sender: TObject; AFileNameToCall: string; ListOfVariables: TStrings; DebugBitmap: TBitmap; DebugGridImage: TImage; IsDebugging, AShouldStopAtBreakPoint: Boolean; AStackLevel: Integer; AExecutesRemotely: Boolean): Boolean of object;
+  TOnCallTemplate = function(Sender: TObject; AFileNameToCall, ACallerTemplateDir: string; ListOfVariables: TStrings; DebugBitmap: TBitmap; DebugGridImage: TImage; IsDebugging, AShouldStopAtBreakPoint: Boolean; AStackLevel: Integer; AExecutesRemotely: Boolean): Boolean of object;
   TOnSetEditorSleepInfo = procedure(AElapsedTime, ARemainingTime: string) of object;
   TOnGetSelfHandles = procedure(AListOfSelfHandles: TStringList) of object;
   TOnAddDefaultFontProfile = procedure(var AFindSubControlOptions: TClkFindSubControlOptions; var AActionOptions: TClkActionOptions) of object;
@@ -4624,7 +4624,7 @@ begin
     SetActionVarValue('$StackActions$', CTOS + #4#5 + AActionOptions.ActionName + CurrentStackActions);
 
     //do not verify here if the file exists or not, because this verification is done by FOnCallTemplate, both for disk and in-mem FS
-    Result := FOnCallTemplate(FOwnerFrame, Fnm, FClickerVars, frClickerActions.imgDebugBmp.Picture.Bitmap, frClickerActions.imgDebugGrid, IsDebugging, AShouldStopAtBreakPoint, FStackLevel^, FExecutesRemotely^);
+    Result := FOnCallTemplate(FOwnerFrame, Fnm, ExtractFileDir(FSelfTemplateFileName^), FClickerVars, frClickerActions.imgDebugBmp.Picture.Bitmap, frClickerActions.imgDebugGrid, IsDebugging, AShouldStopAtBreakPoint, FStackLevel^, FExecutesRemotely^);
   finally
     if Result then
     begin
