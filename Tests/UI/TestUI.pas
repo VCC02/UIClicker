@@ -99,6 +99,7 @@ type
     procedure Test_ExecuteTemplateRemotelyWithDebugging_WithLoopedCall_AndStepIntoThenStop;
     procedure Test_ExecuteTemplateRemotelyWithDebugging_ToVerifyIfCallTemplateWorksAfterStopping;
     procedure Test_ExecuteTemplateRemotelyWithDebugging_FromActionTemplatesWithoutPath_AndStepInto;
+    procedure Test_ExecuteTemplateRemotelyWithDebugging_WithSelfTemplateDirPath_AndStepInto;
 
     procedure TestAddActionButton_HappyFlow;
 
@@ -672,6 +673,19 @@ begin
 
   Sleep(500);
   ExpectVarFromClientUnderTest('$VarToBeIncremented$', '1', '$VarToBeIncremented$ should be 1 from TestFileFourthCallLevel.clktmpl'); //this var is initialized to 0 in TestFileFirstCallLevel.clktmpl
+end;
+
+
+procedure TTestUIActionExecution.Test_ExecuteTemplateRemotelyWithDebugging_WithSelfTemplateDirPath_AndStepInto;
+begin
+  PrepareClickerUnderTestToClientMode;
+
+  TestServerAddress := CTestDriverServerAddress_Client;
+  RunTestTemplateInClickerUnderTestWithDebuggingAndStepInto_FromActionTemplates_FullPath('$AppDir$\..\Tests\TestFiles\STestFileFirstCallLevel.clktmpl', '1');
+  PrepareClickerUnderTestToReadItsVars;
+
+  Sleep(500);
+  ExpectVarFromClientUnderTest('$VarToBeIncremented$', '1', '$VarToBeIncremented$ should be 1 from TestFileFourthCallLevel.clktmpl'); //this var is initialized to 0 in STestFileFirstCallLevel.clktmpl
 end;
 
 
