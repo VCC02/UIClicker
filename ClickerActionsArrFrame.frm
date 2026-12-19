@@ -1298,6 +1298,14 @@ object frClickerActionsArr: TfrClickerActionsArr
         FFFF000000FFFFFF000000FFFFFFFFFFFF000000000000B0E4EF
       }
     end
+    object MenuItem_DuplicateActionBeforeFirstSelected: TMenuItem
+      Caption = 'Duplicate action before first selected'
+      OnClick = InsertActionBeforeSelected1Click
+    end
+    object MenuItem_DuplicateActionAfterFirstSelected: TMenuItem
+      Caption = 'Duplicate action after first selected'
+      OnClick = InsertActionAfterSelected1Click
+    end
     object MenuItem_OpenCalledTemplateInExperimentTab: TMenuItem
       Caption = 'Open called template in experiment tab'
     end

@@ -86,6 +86,8 @@ type
     imgWaitingForFilesAvailability: TImage;
     lbeSearchAction: TLabeledEdit;
     lblModifiedStatus: TLabel;
+    MenuItem_DuplicateActionAfterFirstSelected: TMenuItem;
+    MenuItem_DuplicateActionBeforeFirstSelected: TMenuItem;
     MenuItemCutSelectedActionsToClipboard: TMenuItem;
     N6: TMenuItem;
     MenuItem_IncludeActionCalls_Python: TMenuItem;
@@ -6880,6 +6882,12 @@ begin
     TempMenuItem.OnClick := MenuItem_GenericOpenCalledTemplateInExperimentTabClick;
     MenuItem_OpenCalledTemplateInExperimentTab.Insert(MenuItem_OpenCalledTemplateInExperimentTab.Count, TempMenuItem);
   end;
+
+  //if not Assigned(MenuItem_DuplicateActionBeforeFirstSelected.Bitmap) then
+    MenuItem_DuplicateActionBeforeFirstSelected.Bitmap := FoundItems[0].Item.Bitmap;
+
+  //if not Assigned(MenuItem_DuplicateActionAfterFirstSelected.Bitmap) then
+    MenuItem_DuplicateActionAfterFirstSelected.Bitmap := FoundItems[1].Item.Bitmap;
 end;
 
 
